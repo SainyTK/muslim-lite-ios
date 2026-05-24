@@ -1,10 +1,13 @@
 import SwiftUI
 import UIKit
+import UserNotifications
 
 struct ContentView: View {
     @StateObject private var model = LocationCompassModel()
     @AppStorage("appearanceStyle") private var appearanceStyle = AppearanceStyle.softNature.rawValue
-    @State private var isShowingAppearance = false
+    @AppStorage("notificationLeadMinutes") private var notificationLeadMinutes = 15
+    @AppStorage("enabledPrayerNotifications") private var enabledPrayerNotifications = ""
+    @AppStorage("appLanguage") private var appLanguage = AppLanguage.english.rawValue
     @State private var selectedPage = AppPage.prayer
 
     init() {
@@ -20,7 +23,12 @@ struct ContentView: View {
     var body: some View {
         TabView(selection: $selectedPage) {
             NavigationStack {
-                PrayerTimesView(model: model, appearance: appearance)
+                PrayerTimesView(
+                    model: model,
+                    appearance: appearance,
+                    notificationLeadMinutes: notificationLeadMinutes,
+                    enabledPrayerNotifications: $enabledPrayerNotifications
+                )
                     .navigationTitle("")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbarBackground(.hidden, for: .navigationBar)
@@ -31,14 +39,6 @@ struct ContentView: View {
                                 .foregroundStyle(appearance.primaryText)
                         }
 
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button {
-                                isShowingAppearance = true
-                            } label: {
-                                Image(systemName: "circle.lefthalf.filled")
-                            }
-                            .accessibilityLabel("Appearance")
-                        }
                     }
             }
             .tabItem {
@@ -63,15 +63,49 @@ struct ContentView: View {
                 Label("Qibla", systemImage: "location.north.line")
             }
             .tag(AppPage.qibla)
+
+            NavigationStack {
+                SettingsView(
+                    appearance: appearance,
+                    appearanceSelection: $appearanceStyle,
+                    notificationLeadMinutes: $notificationLeadMinutes,
+                    enabledPrayerNotifications: $enabledPrayerNotifications,
+                    languageSelection: $appLanguage
+                )
+                .navigationTitle("Settings")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbarBackground(.hidden, for: .navigationBar)
+            }
+            .tabItem {
+                Label("Settings", systemImage: "gearshape")
+            }
+            .tag(AppPage.settings)
         }
         .tint(appearance.tabTint)
         .toolbarBackground(appearance.tabBarBackground, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
         .contentShape(Rectangle())
         .simultaneousGesture(pageSwipeGesture)
-        .sheet(isPresented: $isShowingAppearance) {
-            AppearancePicker(selection: $appearanceStyle)
-                .presentationDetents([.medium])
+        .onChange(of: model.schedule?.notificationIdentity) {
+            PrayerNotificationScheduler.schedule(
+                prayers: model.schedule?.times ?? [],
+                enabledPrayerNames: PrayerNotificationSelection.names(from: enabledPrayerNotifications),
+                leadMinutes: notificationLeadMinutes
+            )
+        }
+        .onChange(of: notificationLeadMinutes) {
+            PrayerNotificationScheduler.schedule(
+                prayers: model.schedule?.times ?? [],
+                enabledPrayerNames: PrayerNotificationSelection.names(from: enabledPrayerNotifications),
+                leadMinutes: notificationLeadMinutes
+            )
+        }
+        .onChange(of: enabledPrayerNotifications) {
+            PrayerNotificationScheduler.schedule(
+                prayers: model.schedule?.times ?? [],
+                enabledPrayerNames: PrayerNotificationSelection.names(from: enabledPrayerNotifications),
+                leadMinutes: notificationLeadMinutes
+            )
         }
     }
 
@@ -111,11 +145,13 @@ struct ContentView: View {
 private enum AppPage: Hashable {
     case prayer
     case qibla
+    case settings
 
     var next: AppPage {
         switch self {
         case .prayer: .qibla
-        case .qibla: .qibla
+        case .qibla: .settings
+        case .settings: .settings
         }
     }
 
@@ -123,6 +159,7 @@ private enum AppPage: Hashable {
         switch self {
         case .prayer: .prayer
         case .qibla: .prayer
+        case .settings: .qibla
         }
     }
 }
@@ -130,6 +167,8 @@ private enum AppPage: Hashable {
 private struct PrayerTimesView: View {
     @ObservedObject var model: LocationCompassModel
     let appearance: AppearanceStyle
+    let notificationLeadMinutes: Int
+    @Binding var enabledPrayerNotifications: String
 
     private var prayerTimes: [PrayerTime] {
         model.schedule?.times.filter { $0.name != "Sunrise" } ?? []
@@ -231,6 +270,9 @@ private struct PrayerTimesView: View {
 
     private func prayerRow(_ prayer: PrayerTime) -> some View {
         let isNext = prayer.name == nextPrayer?.name
+        let isNotificationEnabled = PrayerNotificationSelection
+            .names(from: enabledPrayerNotifications)
+            .contains(prayer.name)
 
         return HStack(spacing: 12) {
             Circle()
@@ -249,8 +291,40 @@ private struct PrayerTimesView: View {
             Text(formattedTime(prayer.date))
                 .font(.body.monospacedDigit().weight(isNext ? .semibold : .regular))
                 .foregroundStyle(isNext ? appearance.primaryText : appearance.secondaryText)
+
+            Button {
+                toggleNotification(for: prayer)
+            } label: {
+                Image(systemName: isNotificationEnabled ? "bell.fill" : "bell")
+                    .font(.body.weight(.semibold))
+                    .frame(width: 34, height: 34)
+                    .foregroundStyle(isNotificationEnabled ? appearance.primaryText : appearance.secondaryText)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(isNotificationEnabled ? "Disable" : "Enable") \(prayer.name) notification")
         }
         .padding(.vertical, 12)
+    }
+
+    private func toggleNotification(for prayer: PrayerTime) {
+        Task {
+            let isAllowed = await PrayerNotificationScheduler.requestAuthorization()
+            guard isAllowed else { return }
+
+            var names = PrayerNotificationSelection.names(from: enabledPrayerNotifications)
+            if names.contains(prayer.name) {
+                names.remove(prayer.name)
+            } else {
+                names.insert(prayer.name)
+            }
+
+            enabledPrayerNotifications = PrayerNotificationSelection.storageValue(from: names)
+            PrayerNotificationScheduler.schedule(
+                prayers: model.schedule?.times ?? [],
+                enabledPrayerNames: names,
+                leadMinutes: notificationLeadMinutes
+            )
+        }
     }
 
     private func formattedTime(_ date: Date) -> String {
@@ -407,17 +481,43 @@ private struct KaabaCompassMarker: View {
     }
 }
 
-private struct AppearancePicker: View {
-    @Binding var selection: String
-    @Environment(\.dismiss) private var dismiss
+private struct SettingsView: View {
+    let appearance: AppearanceStyle
+    @Binding var appearanceSelection: String
+    @Binding var notificationLeadMinutes: Int
+    @Binding var enabledPrayerNotifications: String
+    @Binding var languageSelection: String
+
+    private let leadMinuteOptions = [0, 5, 10, 15, 20, 30, 45, 60]
 
     var body: some View {
-        NavigationStack {
+        ZStack {
+            appearance.background.ignoresSafeArea()
+
             List {
+                Section("Notifications") {
+                    Picker("Alert time", selection: $notificationLeadMinutes) {
+                        ForEach(leadMinuteOptions, id: \.self) { minutes in
+                            Text(notificationLeadTitle(minutes)).tag(minutes)
+                        }
+                    }
+
+                    NavigationLink {
+                        PrayerNotificationSettingsView(enabledPrayerNotifications: $enabledPrayerNotifications)
+                    } label: {
+                        HStack {
+                            Label("Prayer alerts", systemImage: "bell")
+                            Spacer()
+                            Text(notificationSummary)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+
                 Section("Background") {
                     ForEach(AppearanceStyle.allCases) { style in
                         Button {
-                            selection = style.rawValue
+                            appearanceSelection = style.rawValue
                         } label: {
                             HStack(spacing: 14) {
                                 wallpaperImage(named: style.wallpaperName)
@@ -440,7 +540,7 @@ private struct AppearancePicker: View {
 
                                 Spacer()
 
-                                if selection == style.rawValue {
+                                if appearanceSelection == style.rawValue {
                                     Image(systemName: "checkmark")
                                         .fontWeight(.semibold)
                                 }
@@ -448,15 +548,61 @@ private struct AppearancePicker: View {
                         }
                     }
                 }
-            }
-            .navigationTitle("Appearance")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") {
-                        dismiss()
+
+                Section("Language") {
+                    Picker("Language", selection: $languageSelection) {
+                        ForEach(AppLanguage.allCases) { language in
+                            Text(language.title).tag(language.rawValue)
+                        }
                     }
                 }
+            }
+            .scrollContentBackground(.hidden)
+        }
+    }
+
+    private var notificationSummary: String {
+        let count = PrayerNotificationSelection.names(from: enabledPrayerNotifications).count
+        return count == 0 ? "Off" : "\(count) on"
+    }
+
+    private func notificationLeadTitle(_ minutes: Int) -> String {
+        minutes == 0 ? "At prayer time" : "\(minutes) minutes before"
+    }
+}
+
+private struct PrayerNotificationSettingsView: View {
+    @Binding var enabledPrayerNotifications: String
+
+    var body: some View {
+        List {
+            Section("Prayer alerts") {
+                ForEach(PrayerNotificationSelection.prayerNames, id: \.self) { prayerName in
+                    Toggle(prayerName, isOn: binding(for: prayerName))
+                }
+            }
+        }
+        .navigationTitle("Prayer Alerts")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func binding(for prayerName: String) -> Binding<Bool> {
+        Binding {
+            PrayerNotificationSelection.names(from: enabledPrayerNotifications).contains(prayerName)
+        } set: { isEnabled in
+            Task {
+                if isEnabled {
+                    let isAllowed = await PrayerNotificationScheduler.requestAuthorization()
+                    guard isAllowed else { return }
+                }
+
+                var names = PrayerNotificationSelection.names(from: enabledPrayerNotifications)
+                if isEnabled {
+                    names.insert(prayerName)
+                } else {
+                    names.remove(prayerName)
+                }
+                enabledPrayerNotifications = PrayerNotificationSelection.storageValue(from: names)
             }
         }
     }
@@ -617,6 +763,97 @@ private enum AppearanceStyle: String, CaseIterable, Identifiable {
                     )
                 }
         }
+    }
+}
+
+private enum AppLanguage: String, CaseIterable, Identifiable {
+    case english
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .english: "English"
+        }
+    }
+}
+
+private enum PrayerNotificationSelection {
+    static let prayerNames = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"]
+
+    static func names(from storageValue: String) -> Set<String> {
+        Set(
+            storageValue
+                .split(separator: ",")
+                .map(String.init)
+                .filter { prayerNames.contains($0) }
+        )
+    }
+
+    static func storageValue(from names: Set<String>) -> String {
+        prayerNames
+            .filter { names.contains($0) }
+            .joined(separator: ",")
+    }
+}
+
+private enum PrayerNotificationScheduler {
+    private static let identifierPrefix = "prayer-notification-"
+
+    static func requestAuthorization() async -> Bool {
+        do {
+            return try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+        } catch {
+            return false
+        }
+    }
+
+    static func schedule(prayers: [PrayerTime], enabledPrayerNames: Set<String>, leadMinutes: Int) {
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: PrayerNotificationSelection.prayerNames.map(identifier))
+
+        guard !enabledPrayerNames.isEmpty else { return }
+
+        Task {
+            let settings = await center.notificationSettings()
+            guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else {
+                return
+            }
+
+            let calendar = Calendar.current
+            let now = Date()
+
+            for prayer in prayers where enabledPrayerNames.contains(prayer.name) {
+                let alertDate = calendar.date(byAdding: .minute, value: -leadMinutes, to: prayer.date) ?? prayer.date
+                guard alertDate > now else { continue }
+
+                let content = UNMutableNotificationContent()
+                content.title = "\(prayer.name) prayer"
+                content.body = leadMinutes == 0 ? "It is time for \(prayer.name)." : "\(prayer.name) is in \(leadMinutes) minutes."
+                content.sound = .default
+
+                let components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: alertDate)
+                let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+                let request = UNNotificationRequest(identifier: identifier(for: prayer.name), content: content, trigger: trigger)
+
+                do {
+                    try await center.add(request)
+                } catch {
+                    continue
+                }
+            }
+        }
+    }
+
+    private static func identifier(for prayerName: String) -> String {
+        identifierPrefix + prayerName.lowercased()
+    }
+}
+
+private extension PrayerSchedule {
+    var notificationIdentity: String {
+        let timeValues = times.map { "\($0.name)-\(Int($0.date.timeIntervalSince1970))" }.joined(separator: "|")
+        return "\(locationName)|\(timeZone.identifier)|\(timeValues)"
     }
 }
 

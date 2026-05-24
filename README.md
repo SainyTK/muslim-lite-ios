@@ -1,60 +1,78 @@
+<p align="center">
+  <img src="MuslimLite/app-icon-source.png" alt="Muslim Lite app icon" width="120">
+</p>
+
 # Muslim Lite
 
-Simple native SwiftUI iOS app for:
+Muslim Lite is a small native iOS app for Muslims who want a simple way to check daily prayer times and Qibla direction.
 
-- Prayer times from current location
+The project is intended to be open source and free for everyone. There will be no advertising, no ad-based monetization, and no paid layer on top of the core app. The goal is to keep the first version focused, useful, and respectful: prayer times, location support, and Qibla direction.
+
+More features can come later, but the current priority is a clean app that does the basics well.
+
+## Features
+
+- Daily prayer times based on the user's current location
 - Qibla direction using the device compass
+- Native SwiftUI interface
+- No external prayer-time API required at runtime
+- No ads or monetization
 
-## Official Apple docs used
+## Requirements
 
-- SwiftUI apps: https://developer.apple.com/documentation/technologyoverviews/swiftui
-- Hello, SwiftUI: https://developer.apple.com/tutorials/develop-in-swift/hello-swiftui
-- Core Location: https://developer.apple.com/documentation/corelocation
-- CoreLocationUI LocationButton: https://developer.apple.com/documentation/corelocationui/locationbutton
-- Heading orientation: https://developer.apple.com/documentation/corelocation/cllocationmanager/headingorientation
+- macOS with Xcode installed
+- iOS 17.0 or later
+- An iPhone simulator or physical iPhone
 
-## Open
+## Run the App
 
-Open `MuslimLite.xcodeproj` in Xcode.
-
-Verified local setup:
-
-```sh
-xcode-select -p
-# /Applications/Xcode.app/Contents/Developer
-
-xcodebuild -version
-# Xcode 26.5
-```
-
-Build from terminal:
+Open the project in Xcode:
 
 ```sh
-xcodebuild -project MuslimLite.xcodeproj -scheme MuslimLite -destination 'generic/platform=iOS Simulator' build
+open MuslimLite.xcodeproj
 ```
 
-If command-line builds cannot write to the default DerivedData folder, keep build output inside this repo:
+Then select the `MuslimLite` scheme and run it on an iPhone simulator or device.
+
+## Build from Terminal
+
+Use repo-local DerivedData so the build output stays inside this project:
 
 ```sh
 xcodebuild -project MuslimLite.xcodeproj -scheme MuslimLite -destination 'generic/platform=iOS Simulator' -derivedDataPath .DerivedData build
 ```
 
-## Simulator
+Expected result:
 
-This Mac has Xcode installed, but no simulator runtimes/devices yet:
-
-```sh
-xcrun simctl list runtimes
-# == Runtimes ==
+```text
+** BUILD SUCCEEDED **
 ```
 
-Install an iOS simulator runtime from Xcode:
+## Simulator Workflow
 
-1. Open Xcode.
-2. Go to Settings > Platforms.
-3. Download an iOS simulator runtime.
-4. Create or select an iPhone simulator.
+List available simulators:
 
-## Notes
+```sh
+xcrun simctl list devices available
+```
 
-Prayer times use a small built-in solar calculation so the first version has no API dependency. For production, compare against a known prayer-time method for the target country or add a selectable calculation method.
+After building, install and launch on a booted simulator:
+
+```sh
+xcrun simctl install booted .DerivedData/Build/Products/Debug-iphonesimulator/MuslimLite.app
+xcrun simctl launch booted com.sainytk.MuslimLite
+```
+
+## Project Structure
+
+```text
+MuslimLite.xcodeproj/     Xcode project
+MuslimLite/               App source
+MuslimLite/Assets.xcassets App icons, colors, and image assets
+```
+
+## Open Source Direction
+
+This project is being prepared as a free and open-source Muslim utility app. Contributions can expand the app over time, for example with calculation method settings, localization, widgets, notifications, or improved design options.
+
+The core principle should stay the same: keep Muslim Lite simple, useful, free, and free from ads.
