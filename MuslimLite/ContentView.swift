@@ -5,9 +5,20 @@ struct ContentView: View {
     @StateObject private var model = LocationCompassModel()
     @AppStorage("appearanceStyle") private var appearanceStyle = AppearanceStyle.softNature.rawValue
     @State private var isShowingAppearance = false
+    @State private var selectedPage = AppPage.prayer
+
+    init() {
+        _model = StateObject(wrappedValue: LocationCompassModel())
+        configureTabBarAppearance()
+    }
+
+    init(model: @autoclosure @escaping () -> LocationCompassModel) {
+        _model = StateObject(wrappedValue: model())
+        configureTabBarAppearance()
+    }
 
     var body: some View {
-        TabView {
+        TabView(selection: $selectedPage) {
             NavigationStack {
                 PrayerTimesView(model: model, appearance: appearance)
                     .navigationTitle("")
@@ -33,6 +44,7 @@ struct ContentView: View {
             .tabItem {
                 Label("Prayer", systemImage: "clock")
             }
+            .tag(AppPage.prayer)
 
             NavigationStack {
                 QiblaView(model: model, appearance: appearance)
@@ -50,9 +62,13 @@ struct ContentView: View {
             .tabItem {
                 Label("Qibla", systemImage: "location.north.line")
             }
+            .tag(AppPage.qibla)
         }
         .tint(appearance.tabTint)
-        .toolbarBackground(.hidden, for: .tabBar)
+        .toolbarBackground(appearance.tabBarBackground, for: .tabBar)
+        .toolbarBackground(.visible, for: .tabBar)
+        .contentShape(Rectangle())
+        .simultaneousGesture(pageSwipeGesture)
         .sheet(isPresented: $isShowingAppearance) {
             AppearancePicker(selection: $appearanceStyle)
                 .presentationDetents([.medium])
@@ -61,6 +77,53 @@ struct ContentView: View {
 
     private var appearance: AppearanceStyle {
         AppearanceStyle(rawValue: appearanceStyle) ?? .softNature
+    }
+
+    private func configureTabBarAppearance() {
+        let standardAppearance = UITabBarAppearance()
+        standardAppearance.configureWithTransparentBackground()
+        standardAppearance.stackedLayoutAppearance.normal.iconColor = .white
+        standardAppearance.stackedLayoutAppearance.normal.titleTextAttributes = [.foregroundColor: UIColor.white]
+
+        let tabBar = UITabBar.appearance()
+        tabBar.unselectedItemTintColor = .white
+        tabBar.standardAppearance = standardAppearance
+        tabBar.scrollEdgeAppearance = standardAppearance
+    }
+
+    private var pageSwipeGesture: some Gesture {
+        DragGesture(minimumDistance: 30, coordinateSpace: .local)
+            .onEnded { value in
+                let horizontal = value.translation.width
+                let vertical = value.translation.height
+
+                guard abs(horizontal) > abs(vertical), abs(horizontal) > 44 else {
+                    return
+                }
+
+                withAnimation(.easeOut(duration: 0.18)) {
+                    selectedPage = horizontal < 0 ? selectedPage.next : selectedPage.previous
+                }
+            }
+    }
+}
+
+private enum AppPage: Hashable {
+    case prayer
+    case qibla
+
+    var next: AppPage {
+        switch self {
+        case .prayer: .qibla
+        case .qibla: .qibla
+        }
+    }
+
+    var previous: AppPage {
+        switch self {
+        case .prayer: .prayer
+        case .qibla: .prayer
+        }
     }
 }
 
@@ -148,7 +211,7 @@ private struct PrayerTimesView: View {
 
                 Spacer()
 
-                Text(prayer.date, style: .time)
+                Text(formattedTime(prayer.date))
                     .font(.title2.monospacedDigit().weight(.semibold))
                     .foregroundStyle(appearance.primaryText)
             }
@@ -183,11 +246,19 @@ private struct PrayerTimesView: View {
 
             Spacer()
 
-            Text(prayer.date, style: .time)
+            Text(formattedTime(prayer.date))
                 .font(.body.monospacedDigit().weight(isNext ? .semibold : .regular))
                 .foregroundStyle(isNext ? appearance.primaryText : appearance.secondaryText)
         }
         .padding(.vertical, 12)
+    }
+
+    private func formattedTime(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .none
+        formatter.timeStyle = .short
+        formatter.timeZone = model.schedule?.timeZone ?? .current
+        return formatter.string(from: date)
     }
 
     private var permissionState: some View {
@@ -331,7 +402,7 @@ private struct KaabaCompassMarker: View {
             .scaledToFit()
             .frame(width: 42, height: 42)
             .rotationEffect(.degrees(-angle))
-            .offset(y: -139)
+            .offset(y: -153)
             .rotationEffect(.degrees(angle))
     }
 }
@@ -457,7 +528,7 @@ private enum AppearanceStyle: String, CaseIterable, Identifiable {
     var tabTint: Color {
         switch self {
         case .pureNative: Color(red: 0.28, green: 0.22, blue: 0.13)
-        case .softNature: Color(red: 0.18, green: 0.24, blue: 0.08)
+        case .softNature: Color(red: 0.78, green: 0.39, blue: 0.08)
         case .premiumCalm: Color(red: 0.90, green: 1.00, blue: 0.98)
         }
     }
@@ -474,6 +545,17 @@ private enum AppearanceStyle: String, CaseIterable, Identifiable {
         switch self {
         case .premiumCalm: Color(red: 0.02, green: 0.09, blue: 0.10)
         default: .white
+        }
+    }
+
+    var tabBarBackground: some ShapeStyle {
+        switch self {
+        case .pureNative:
+            return AnyShapeStyle(Color(red: 1.00, green: 0.97, blue: 0.90).opacity(0.86))
+        case .softNature:
+            return AnyShapeStyle(Color(red: 1.00, green: 0.88, blue: 0.58).opacity(0.88))
+        case .premiumCalm:
+            return AnyShapeStyle(Color(red: 0.02, green: 0.10, blue: 0.11).opacity(0.86))
         }
     }
 
@@ -563,8 +645,17 @@ private func wallpaperImage(named name: String) -> Image {
     return Image(systemName: "photo")
 }
 
-struct ContentView_Previews: PreviewProvider {
-    static var previews: some View {
-        ContentView()
-    }
+#Preview("Prayer Times") {
+    ContentView(model: .preview(
+        schedule: .previewBangkok,
+        heading: 276,
+        message: "Showing times for Bangkok, Thailand."
+    ))
+}
+
+#Preview("Location Prompt") {
+    ContentView(model: .preview(
+        schedule: nil,
+        message: "Use current location to show prayer times and Qibla."
+    ))
 }

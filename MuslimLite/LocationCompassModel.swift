@@ -23,6 +23,18 @@ final class LocationCompassModel: NSObject, ObservableObject {
         }
     }
 
+    static func preview(
+        schedule: PrayerSchedule? = .previewBangkok,
+        heading: Double = 0,
+        message: String = "Showing preview data."
+    ) -> LocationCompassModel {
+        let model = LocationCompassModel()
+        model.schedule = schedule
+        model.heading = heading
+        model.message = message
+        return model
+    }
+
     var qiblaOffset: Double {
         guard let schedule else { return 0 }
         return schedule.qiblaBearing - heading
@@ -82,7 +94,8 @@ extension LocationCompassModel: CLLocationManagerDelegate {
         guard let location = locations.last else { return }
         Task { @MainActor in
             let coordinate = location.coordinate
-            schedule = PrayerCalculator.schedule(for: coordinate)
+            let fallbackTimeZone = location.coordinate.approximateTimeZone ?? .current
+            schedule = PrayerCalculator.schedule(for: coordinate, timeZone: fallbackTimeZone)
             message = "Showing times for \(schedule?.locationName ?? "current location")."
             await updateLocationName(for: location)
         }
@@ -109,19 +122,22 @@ extension LocationCompassModel: CLLocationManagerDelegate {
                 preferredLocale: Locale(identifier: "en_US")
             )
 
-            guard
-                let coordinate = schedule?.coordinate,
-                coordinate.isNear(location.coordinate),
-                let locationName = placemarks.first?.displayName ?? fallbackName
-            else {
+            guard let coordinate = schedule?.coordinate, coordinate.isNear(location.coordinate) else {
                 return
             }
 
-            schedule = PrayerCalculator.schedule(for: location.coordinate, locationName: locationName)
+            let placemark = placemarks.first
+            guard let locationName = placemark?.displayName ?? fallbackName else {
+                return
+            }
+
+            let timeZone = placemark?.timeZone ?? location.coordinate.approximateTimeZone ?? .current
+            schedule = PrayerCalculator.schedule(for: location.coordinate, locationName: locationName, timeZone: timeZone)
             message = "Showing times for \(locationName)."
         } catch {
             if let fallbackName {
-                schedule = PrayerCalculator.schedule(for: location.coordinate, locationName: fallbackName)
+                let timeZone = location.coordinate.approximateTimeZone ?? .current
+                schedule = PrayerCalculator.schedule(for: location.coordinate, locationName: fallbackName, timeZone: timeZone)
                 message = "Showing times for \(fallbackName)."
             }
         }
@@ -167,6 +183,18 @@ private extension CLLocationCoordinate2D {
     var approximateLocationName: String? {
         if (13.45...14.15).contains(latitude), (100.25...100.95).contains(longitude) {
             return "Bangkok, Thailand"
+        }
+
+        return nil
+    }
+
+    var approximateTimeZone: TimeZone? {
+        if (13.45...14.15).contains(latitude), (100.25...100.95).contains(longitude) {
+            return TimeZone(identifier: "Asia/Bangkok")
+        }
+
+        if (37.55...37.95).contains(latitude), (-122.55 ... -122.20).contains(longitude) {
+            return TimeZone(identifier: "America/Los_Angeles")
         }
 
         return nil
