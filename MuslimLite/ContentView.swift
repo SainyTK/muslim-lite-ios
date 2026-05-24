@@ -1,12 +1,15 @@
 import SwiftUI
 import UIKit
 import UserNotifications
+import WidgetKit
 
 struct ContentView: View {
     @StateObject private var model = LocationCompassModel()
-    @AppStorage("appearanceStyle") private var appearanceStyle = AppearanceStyle.softNature.rawValue
+    @AppStorage(WidgetSharedState.appearanceKey, store: WidgetSharedState.defaults) private var appearanceStyle = AppearanceStyle.softNature.rawValue
     @AppStorage("notificationLeadMinutes") private var notificationLeadMinutes = 15
     @AppStorage("enabledPrayerNotifications") private var enabledPrayerNotifications = ""
+    @AppStorage("isPrePrayerNotificationEnabled") private var isPrePrayerNotificationEnabled = true
+    @AppStorage("isPrayerTimeNotificationEnabled") private var isPrayerTimeNotificationEnabled = true
     @AppStorage("appLanguage") private var appLanguage = AppLanguage.english.rawValue
     @State private var selectedPage = AppPage.prayer
 
@@ -21,13 +24,62 @@ struct ContentView: View {
     }
 
     var body: some View {
+        GeometryReader { proxy in
+            if proxy.size.width >= 760 {
+                regularRoot
+            } else {
+                compactRoot
+            }
+        }
+        .id(appearanceStyle)
+        .tint(appearance.tabTint)
+        .toolbarBackground(.hidden, for: .tabBar)
+        .onAppear {
+            configureTabBarAppearance(for: appearance)
+            WidgetSharedState.saveAppearance(appearance)
+            if let schedule = model.schedule {
+                WidgetSharedState.saveSchedule(schedule)
+            }
+        }
+        .onChange(of: appearanceStyle) { _, newAppearanceStyle in
+            let newAppearance = AppearanceStyle(rawValue: newAppearanceStyle) ?? .softNature
+            configureTabBarAppearance(for: newAppearance)
+            WidgetSharedState.saveAppearance(newAppearance)
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+        .contentShape(Rectangle())
+        .simultaneousGesture(pageSwipeGesture)
+        .onChange(of: model.schedule?.notificationIdentity) {
+            if let schedule = model.schedule {
+                WidgetSharedState.saveSchedule(schedule)
+                WidgetCenter.shared.reloadAllTimelines()
+            }
+            scheduleNotifications()
+        }
+        .onChange(of: notificationLeadMinutes) {
+            scheduleNotifications()
+        }
+        .onChange(of: enabledPrayerNotifications) {
+            scheduleNotifications()
+        }
+        .onChange(of: isPrePrayerNotificationEnabled) {
+            scheduleNotifications()
+        }
+        .onChange(of: isPrayerTimeNotificationEnabled) {
+            scheduleNotifications()
+        }
+    }
+
+    private var compactRoot: some View {
         TabView(selection: $selectedPage) {
             NavigationStack {
                 PrayerTimesView(
                     model: model,
                     appearance: appearance,
                     notificationLeadMinutes: notificationLeadMinutes,
-                    enabledPrayerNotifications: $enabledPrayerNotifications
+                    enabledPrayerNotifications: $enabledPrayerNotifications,
+                    isPrePrayerNotificationEnabled: isPrePrayerNotificationEnabled,
+                    isPrayerTimeNotificationEnabled: isPrayerTimeNotificationEnabled
                 )
                     .navigationTitle("")
                     .navigationBarTitleDisplayMode(.inline)
@@ -70,6 +122,8 @@ struct ContentView: View {
                     appearanceSelection: $appearanceStyle,
                     notificationLeadMinutes: $notificationLeadMinutes,
                     enabledPrayerNotifications: $enabledPrayerNotifications,
+                    isPrePrayerNotificationEnabled: $isPrePrayerNotificationEnabled,
+                    isPrayerTimeNotificationEnabled: $isPrayerTimeNotificationEnabled,
                     languageSelection: $appLanguage
                 )
                 .navigationTitle("Settings")
@@ -81,32 +135,106 @@ struct ContentView: View {
             }
             .tag(AppPage.settings)
         }
-        .tint(appearance.tabTint)
-        .toolbarBackground(appearance.tabBarBackground, for: .tabBar)
-        .toolbarBackground(.visible, for: .tabBar)
-        .contentShape(Rectangle())
-        .simultaneousGesture(pageSwipeGesture)
-        .onChange(of: model.schedule?.notificationIdentity) {
-            PrayerNotificationScheduler.schedule(
-                prayers: model.schedule?.times ?? [],
-                enabledPrayerNames: PrayerNotificationSelection.names(from: enabledPrayerNotifications),
-                leadMinutes: notificationLeadMinutes
+    }
+
+    private var regularRoot: some View {
+        ZStack {
+            appearance.background.ignoresSafeArea()
+
+            HStack(spacing: 0) {
+                sidebar
+
+                Divider()
+                    .overlay(appearance.divider)
+
+                NavigationStack {
+                    pageContent
+                        .navigationTitle("")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbarBackground(.hidden, for: .navigationBar)
+                        .toolbar {
+                            ToolbarItem(placement: .principal) {
+                                Text(selectedPage.title)
+                                    .font(.headline)
+                                    .foregroundStyle(appearance.primaryText)
+                            }
+                        }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+    }
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Muslim Lite")
+                .font(.title2.bold())
+                .foregroundStyle(appearance.primaryText)
+                .padding(.bottom, 10)
+
+            ForEach(AppPage.allCases, id: \.self) { page in
+                Button {
+                    selectedPage = page
+                } label: {
+                    Label(page.title, systemImage: page.systemImage)
+                        .font(.body.weight(selectedPage == page ? .semibold : .regular))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 12)
+                        .foregroundStyle(selectedPage == page ? appearance.primaryText : appearance.secondaryText)
+                        .background {
+                            if selectedPage == page {
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .fill(appearance.surface)
+                            }
+                        }
+                }
+                .buttonStyle(.plain)
+            }
+
+            Spacer()
+        }
+        .padding(18)
+        .frame(width: 220, alignment: .topLeading)
+        .frame(maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    @ViewBuilder
+    private var pageContent: some View {
+        switch selectedPage {
+        case .prayer:
+            PrayerTimesView(
+                model: model,
+                appearance: appearance,
+                notificationLeadMinutes: notificationLeadMinutes,
+                enabledPrayerNotifications: $enabledPrayerNotifications,
+                isPrePrayerNotificationEnabled: isPrePrayerNotificationEnabled,
+                isPrayerTimeNotificationEnabled: isPrayerTimeNotificationEnabled
+            )
+        case .qibla:
+            QiblaView(model: model, appearance: appearance)
+        case .settings:
+            SettingsView(
+                appearance: appearance,
+                appearanceSelection: $appearanceStyle,
+                notificationLeadMinutes: $notificationLeadMinutes,
+                enabledPrayerNotifications: $enabledPrayerNotifications,
+                isPrePrayerNotificationEnabled: $isPrePrayerNotificationEnabled,
+                isPrayerTimeNotificationEnabled: $isPrayerTimeNotificationEnabled,
+                languageSelection: $appLanguage
             )
         }
-        .onChange(of: notificationLeadMinutes) {
-            PrayerNotificationScheduler.schedule(
-                prayers: model.schedule?.times ?? [],
-                enabledPrayerNames: PrayerNotificationSelection.names(from: enabledPrayerNotifications),
-                leadMinutes: notificationLeadMinutes
-            )
-        }
-        .onChange(of: enabledPrayerNotifications) {
-            PrayerNotificationScheduler.schedule(
-                prayers: model.schedule?.times ?? [],
-                enabledPrayerNames: PrayerNotificationSelection.names(from: enabledPrayerNotifications),
-                leadMinutes: notificationLeadMinutes
-            )
-        }
+    }
+
+    private func scheduleNotifications() {
+        PrayerNotificationScheduler.schedule(
+            prayers: model.schedule?.times ?? [],
+            enabledPrayerNames: PrayerNotificationSelection.names(from: enabledPrayerNotifications),
+            timeZone: model.schedule?.timeZone ?? .current,
+            leadMinutes: notificationLeadMinutes,
+            isPrePrayerNotificationEnabled: isPrePrayerNotificationEnabled,
+            isPrayerTimeNotificationEnabled: isPrayerTimeNotificationEnabled
+        )
     }
 
     private var appearance: AppearanceStyle {
@@ -114,15 +242,45 @@ struct ContentView: View {
     }
 
     private func configureTabBarAppearance() {
+        configureTabBarAppearance(for: appearance)
+    }
+
+    private func configureTabBarAppearance(for appearance: AppearanceStyle) {
         let standardAppearance = UITabBarAppearance()
         standardAppearance.configureWithTransparentBackground()
-        standardAppearance.stackedLayoutAppearance.normal.iconColor = .white
-        standardAppearance.stackedLayoutAppearance.normal.titleTextAttributes = [.foregroundColor: UIColor.white]
+        standardAppearance.backgroundColor = .clear
+        standardAppearance.backgroundEffect = nil
+        standardAppearance.shadowColor = .clear
+        standardAppearance.stackedLayoutAppearance.normal.iconColor = UIColor(appearance.tabUnselectedTint)
+        standardAppearance.stackedLayoutAppearance.normal.titleTextAttributes = [.foregroundColor: UIColor(appearance.tabUnselectedTint)]
+        standardAppearance.stackedLayoutAppearance.selected.iconColor = UIColor(appearance.tabTint)
+        standardAppearance.stackedLayoutAppearance.selected.titleTextAttributes = [.foregroundColor: UIColor(appearance.tabTint)]
 
         let tabBar = UITabBar.appearance()
-        tabBar.unselectedItemTintColor = .white
+        tabBar.unselectedItemTintColor = UIColor(appearance.tabUnselectedTint)
+        tabBar.tintColor = UIColor(appearance.tabTint)
         tabBar.standardAppearance = standardAppearance
         tabBar.scrollEdgeAppearance = standardAppearance
+
+        updateVisibleTabBars(with: standardAppearance, appearance: appearance)
+    }
+
+    private func updateVisibleTabBars(with standardAppearance: UITabBarAppearance, appearance: AppearanceStyle) {
+        updateVisibleTabBarsNow(with: standardAppearance, appearance: appearance)
+        DispatchQueue.main.async {
+            updateVisibleTabBarsNow(with: standardAppearance, appearance: appearance)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            updateVisibleTabBarsNow(with: standardAppearance, appearance: appearance)
+        }
+    }
+
+    private func updateVisibleTabBarsNow(with standardAppearance: UITabBarAppearance, appearance: AppearanceStyle) {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .compactMap(\.rootViewController)
+            .forEach { updateTabBars(in: $0, with: standardAppearance, appearance: appearance) }
     }
 
     private var pageSwipeGesture: some Gesture {
@@ -142,10 +300,26 @@ struct ContentView: View {
     }
 }
 
-private enum AppPage: Hashable {
+private enum AppPage: Hashable, CaseIterable {
     case prayer
     case qibla
     case settings
+
+    var title: String {
+        switch self {
+        case .prayer: "Prayer"
+        case .qibla: "Qibla"
+        case .settings: "Settings"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .prayer: "clock"
+        case .qibla: "location.north.line"
+        case .settings: "gearshape"
+        }
+    }
 
     var next: AppPage {
         switch self {
@@ -164,11 +338,35 @@ private enum AppPage: Hashable {
     }
 }
 
+private func updateTabBars(
+    in viewController: UIViewController,
+    with standardAppearance: UITabBarAppearance,
+    appearance: AppearanceStyle
+) {
+    if let tabBarController = viewController as? UITabBarController {
+        let tabBar = tabBarController.tabBar
+        tabBar.unselectedItemTintColor = UIColor(appearance.tabUnselectedTint)
+        tabBar.tintColor = UIColor(appearance.tabTint)
+        tabBar.standardAppearance = standardAppearance
+        tabBar.scrollEdgeAppearance = standardAppearance
+    }
+
+    viewController.children.forEach {
+        updateTabBars(in: $0, with: standardAppearance, appearance: appearance)
+    }
+
+    if let presentedViewController = viewController.presentedViewController {
+        updateTabBars(in: presentedViewController, with: standardAppearance, appearance: appearance)
+    }
+}
+
 private struct PrayerTimesView: View {
     @ObservedObject var model: LocationCompassModel
     let appearance: AppearanceStyle
     let notificationLeadMinutes: Int
     @Binding var enabledPrayerNotifications: String
+    let isPrePrayerNotificationEnabled: Bool
+    let isPrayerTimeNotificationEnabled: Bool
 
     private var prayerTimes: [PrayerTime] {
         model.schedule?.times.filter { $0.name != "Sunrise" } ?? []
@@ -194,45 +392,51 @@ private struct PrayerTimesView: View {
         ZStack {
             appearance.background.ignoresSafeArea()
 
-            VStack(alignment: .leading, spacing: 18) {
-                if let schedule = model.schedule {
-                    Text(schedule.locationName)
-                        .font(.subheadline)
-                        .foregroundStyle(appearance.secondaryText)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+            GeometryReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        if let schedule = model.schedule {
+                            Text(schedule.locationName)
+                                .font(.subheadline)
+                                .foregroundStyle(appearance.secondaryText)
+                                .frame(maxWidth: .infinity, alignment: .leading)
 
-                    if let nextPrayer {
-                        nextPrayerCard(nextPrayer)
-                    }
-
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Today")
-                            .font(.headline)
-                            .foregroundStyle(appearance.primaryText)
-
-                        VStack(spacing: 0) {
-                            ForEach(prayerTimes) { prayer in
-                                prayerRow(prayer)
-
-                                if prayer.id != prayerTimes.last?.id {
-                                    Divider()
-                                        .overlay(appearance.divider)
-                                        .padding(.leading, 4)
-                                }
+                            if let nextPrayer {
+                                nextPrayerCard(nextPrayer)
                             }
+
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text("Today")
+                                    .font(.headline)
+                                    .foregroundStyle(appearance.primaryText)
+
+                                VStack(spacing: 0) {
+                                    ForEach(prayerTimes) { prayer in
+                                        prayerRow(prayer)
+
+                                        if prayer.id != prayerTimes.last?.id {
+                                            Divider()
+                                                .overlay(appearance.divider)
+                                                .padding(.leading, 4)
+                                        }
+                                    }
+                                }
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 8)
+                                .background(appearance.surface)
+                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            }
+                        } else {
+                            permissionState
                         }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 8)
-                        .background(appearance.surface)
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
-                } else {
-                    permissionState
+                    .padding(20)
+                    .padding(.bottom, proxy.size.width >= 760 ? 32 : 120)
+                    .frame(maxWidth: proxy.size.width >= 760 ? 620 : .infinity, alignment: .topLeading)
+                    .frame(maxWidth: .infinity, minHeight: proxy.size.height, alignment: .top)
                 }
+                .scrollIndicators(.hidden)
             }
-            .padding(20)
-            .padding(.bottom, 120)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }
 
@@ -322,7 +526,10 @@ private struct PrayerTimesView: View {
             PrayerNotificationScheduler.schedule(
                 prayers: model.schedule?.times ?? [],
                 enabledPrayerNames: names,
-                leadMinutes: notificationLeadMinutes
+                timeZone: model.schedule?.timeZone ?? .current,
+                leadMinutes: notificationLeadMinutes,
+                isPrePrayerNotificationEnabled: isPrePrayerNotificationEnabled,
+                isPrayerTimeNotificationEnabled: isPrayerTimeNotificationEnabled
             )
         }
     }
@@ -391,49 +598,57 @@ private struct QiblaView: View {
         ZStack {
             appearance.background.ignoresSafeArea()
 
-            VStack(spacing: 24) {
-                Spacer(minLength: 16)
+            GeometryReader { proxy in
+                let compassSize = min(max(proxy.size.width * 0.42, 230), proxy.size.height * 0.45, 360)
 
-                compass
+                VStack(spacing: proxy.size.width >= 760 ? 34 : 30) {
+                    Spacer(minLength: 22)
 
-                VStack(spacing: 6) {
-                    Text(model.qiblaTurnInstruction)
-                        .font(.system(size: 34, weight: .semibold, design: .rounded))
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(appearance.primaryText)
+                    compass(size: compassSize)
 
-                    Text("\(Int(model.schedule?.qiblaBearing.rounded() ?? 0))° Qibla direction")
-                        .font(.headline)
-                        .foregroundStyle(appearance.secondaryText)
-                }
+                    VStack(spacing: 8) {
+                        Text(model.qiblaTurnInstruction)
+                            .font(.system(size: proxy.size.width >= 760 ? 40 : 34, weight: .semibold, design: .rounded))
+                            .multilineTextAlignment(.center)
+                            .foregroundStyle(appearance.primaryText)
+                            .minimumScaleFactor(0.78)
 
-                if model.schedule == nil {
-                    Button("Use Current Location") {
-                        model.requestAccess()
+                        Text("\(Int(model.schedule?.qiblaBearing.rounded() ?? 0))° Qibla direction")
+                            .font(.headline)
+                            .foregroundStyle(appearance.secondaryText)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(appearance.buttonTint)
-                    .foregroundStyle(appearance.buttonText)
 
-                    Text(model.message)
-                        .font(.footnote)
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(appearance.secondaryText)
-                        .padding(.horizontal)
+                    if model.schedule == nil {
+                        Button("Use Current Location") {
+                            model.requestAccess()
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(appearance.buttonTint)
+                        .foregroundStyle(appearance.buttonText)
+
+                        Text(model.message)
+                            .font(.footnote)
+                            .multilineTextAlignment(.center)
+                            .foregroundStyle(appearance.secondaryText)
+                            .padding(.horizontal)
+                    }
+
+                    Spacer(minLength: 18)
                 }
-
-                Spacer()
+                .padding(24)
+                .padding(.bottom, proxy.size.width >= 760 ? 24 : 96)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .padding(24)
-            .padding(.bottom, 96)
         }
     }
 
-    private var compass: some View {
-        ZStack {
+    private func compass(size: CGFloat) -> some View {
+        let markerOffset = -(size * 0.612)
+
+        return ZStack {
             Circle()
                 .fill(appearance.heroSurface)
-                .frame(width: 250, height: 250)
+                .frame(width: size, height: size)
                 .overlay {
                     Circle().stroke(appearance.border, lineWidth: 1)
                 }
@@ -451,16 +666,16 @@ private struct QiblaView: View {
                 Capsule()
                     .fill(index % 3 == 0 ? appearance.primaryText : appearance.secondaryText)
                     .frame(width: 3, height: index % 3 == 0 ? 18 : 10)
-                    .offset(y: -105)
+                    .offset(y: -(size * 0.42))
                     .rotationEffect(.degrees(Double(index) * 30))
             }
 
             Image(systemName: "location.north.fill")
-                .font(.system(size: 86, weight: .medium))
+                .font(.system(size: size * 0.344, weight: .medium))
                 .foregroundStyle(appearance.primaryText)
                 .rotationEffect(.degrees(model.qiblaOffset))
 
-            KaabaCompassMarker(angle: model.qiblaOffset)
+            KaabaCompassMarker(angle: model.qiblaOffset, offset: markerOffset)
         }
         .accessibilityLabel("Qibla compass")
         .animation(.spring(response: 0.28, dampingFraction: 0.86), value: model.isFacingQibla)
@@ -469,6 +684,7 @@ private struct QiblaView: View {
 
 private struct KaabaCompassMarker: View {
     let angle: Double
+    let offset: CGFloat
 
     var body: some View {
         Image("KaabaMarker")
@@ -476,7 +692,7 @@ private struct KaabaCompassMarker: View {
             .scaledToFit()
             .frame(width: 42, height: 42)
             .rotationEffect(.degrees(-angle))
-            .offset(y: -153)
+            .offset(y: offset)
             .rotationEffect(.degrees(angle))
     }
 }
@@ -486,35 +702,53 @@ private struct SettingsView: View {
     @Binding var appearanceSelection: String
     @Binding var notificationLeadMinutes: Int
     @Binding var enabledPrayerNotifications: String
+    @Binding var isPrePrayerNotificationEnabled: Bool
+    @Binding var isPrayerTimeNotificationEnabled: Bool
     @Binding var languageSelection: String
 
-    private let leadMinuteOptions = [0, 5, 10, 15, 20, 30, 45, 60]
+    private let leadMinuteOptions = [5, 10, 15, 20, 30, 45, 60]
 
     var body: some View {
         ZStack {
             appearance.background.ignoresSafeArea()
 
             List {
-                Section("Notifications") {
+                Section {
                     Picker("Alert time", selection: $notificationLeadMinutes) {
                         ForEach(leadMinuteOptions, id: \.self) { minutes in
                             Text(notificationLeadTitle(minutes)).tag(minutes)
                         }
                     }
 
+                    Toggle("Before prayer time", isOn: $isPrePrayerNotificationEnabled)
+                        .tint(appearance.buttonTint)
+
+                    Toggle("At prayer time", isOn: $isPrayerTimeNotificationEnabled)
+                        .tint(appearance.buttonTint)
+
                     NavigationLink {
-                        PrayerNotificationSettingsView(enabledPrayerNotifications: $enabledPrayerNotifications)
+                        PrayerNotificationSettingsView(
+                            appearance: appearance,
+                            enabledPrayerNotifications: $enabledPrayerNotifications
+                        )
                     } label: {
                         HStack {
                             Label("Prayer alerts", systemImage: "bell")
+                                .foregroundStyle(appearance.primaryText)
                             Spacer()
                             Text(notificationSummary)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(appearance.secondaryText)
                         }
                     }
+                    .listRowBackground(rowBackground)
+                    .tint(appearance.primaryText)
+                } header: {
+                    sectionHeader("Notifications")
                 }
+                .foregroundStyle(appearance.primaryText)
+                .listRowBackground(rowBackground)
 
-                Section("Background") {
+                Section {
                     ForEach(AppearanceStyle.allCases) { style in
                         Button {
                             appearanceSelection = style.rawValue
@@ -532,10 +766,10 @@ private struct SettingsView: View {
 
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(style.title)
-                                        .foregroundStyle(.primary)
+                                        .foregroundStyle(appearance.primaryText)
                                     Text(style.description)
                                         .font(.caption)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(appearance.secondaryText)
                                 }
 
                                 Spacer()
@@ -543,47 +777,107 @@ private struct SettingsView: View {
                                 if appearanceSelection == style.rawValue {
                                     Image(systemName: "checkmark")
                                         .fontWeight(.semibold)
+                                        .foregroundStyle(appearance.primaryText)
                                 }
                             }
                         }
+                        .listRowBackground(rowBackground)
+                        .tint(appearance.primaryText)
                     }
+                } header: {
+                    sectionHeader("Background")
                 }
 
-                Section("Language") {
+                Section {
                     Picker("Language", selection: $languageSelection) {
                         ForEach(AppLanguage.allCases) { language in
                             Text(language.title).tag(language.rawValue)
                         }
                     }
+                    .foregroundStyle(appearance.primaryText)
+                    .listRowBackground(rowBackground)
+                    .tint(appearance.primaryText)
+                } header: {
+                    sectionHeader("Language")
                 }
             }
             .scrollContentBackground(.hidden)
+            .foregroundStyle(appearance.primaryText)
+            .toolbarColorScheme(appearance.isDarkPalette ? .dark : .light, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text("Settings")
+                        .font(.headline)
+                        .foregroundStyle(appearance.primaryText)
+                }
+            }
         }
+    }
+
+    private var rowBackground: some View {
+        Rectangle().fill(appearance.surface)
+    }
+
+    private func sectionHeader(_ title: String) -> some View {
+        Text(title)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(appearance.secondaryText)
     }
 
     private var notificationSummary: String {
         let count = PrayerNotificationSelection.names(from: enabledPrayerNotifications).count
-        return count == 0 ? "Off" : "\(count) on"
+        guard count > 0, isPrePrayerNotificationEnabled || isPrayerTimeNotificationEnabled else {
+            return "Off"
+        }
+
+        let typeCount = [isPrePrayerNotificationEnabled, isPrayerTimeNotificationEnabled].filter { $0 }.count
+        return "\(count) on, \(typeCount) alert\(typeCount == 1 ? "" : "s")"
     }
 
     private func notificationLeadTitle(_ minutes: Int) -> String {
-        minutes == 0 ? "At prayer time" : "\(minutes) minutes before"
+        "\(minutes) minutes before"
     }
 }
 
 private struct PrayerNotificationSettingsView: View {
+    let appearance: AppearanceStyle
     @Binding var enabledPrayerNotifications: String
 
     var body: some View {
-        List {
-            Section("Prayer alerts") {
-                ForEach(PrayerNotificationSelection.prayerNames, id: \.self) { prayerName in
-                    Toggle(prayerName, isOn: binding(for: prayerName))
+        ZStack {
+            appearance.background.ignoresSafeArea()
+
+            List {
+                Section {
+                    ForEach(PrayerNotificationSelection.prayerNames, id: \.self) { prayerName in
+                        Toggle(prayerName, isOn: binding(for: prayerName))
+                            .foregroundStyle(appearance.primaryText)
+                            .tint(appearance.buttonTint)
+                            .listRowBackground(rowBackground)
+                    }
+                } header: {
+                    Text("Prayer Alerts")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(appearance.secondaryText)
                 }
             }
+            .scrollContentBackground(.hidden)
         }
-        .navigationTitle("Prayer Alerts")
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbarColorScheme(appearance.isDarkPalette ? .dark : .light, for: .navigationBar)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text("Prayer Alerts")
+                    .font(.headline)
+                    .foregroundStyle(appearance.primaryText)
+            }
+        }
+    }
+
+    private var rowBackground: some View {
+        Rectangle().fill(appearance.surface)
     }
 
     private func binding(for prayerName: String) -> Binding<Bool> {
@@ -604,164 +898,6 @@ private struct PrayerNotificationSettingsView: View {
                 }
                 enabledPrayerNotifications = PrayerNotificationSelection.storageValue(from: names)
             }
-        }
-    }
-}
-
-private enum AppearanceStyle: String, CaseIterable, Identifiable {
-    case pureNative
-    case softNature
-    case premiumCalm
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .pureNative: "Pure Native"
-        case .softNature: "Soft Nature"
-        case .premiumCalm: "Premium Calm"
-        }
-    }
-
-    var description: String {
-        switch self {
-        case .pureNative: "Warm cream minimal"
-        case .softNature: "Sunrise forest palette"
-        case .premiumCalm: "Night forest palette"
-        }
-    }
-
-    var wallpaperName: String {
-        switch self {
-        case .pureNative: "wallpaper-pure-native"
-        case .softNature: "wallpaper-soft-nature"
-        case .premiumCalm: "wallpaper-premium-calm"
-        }
-    }
-
-    var primaryText: Color {
-        switch self {
-        case .pureNative: Color(red: 0.18, green: 0.15, blue: 0.10)
-        case .softNature: Color(red: 0.12, green: 0.16, blue: 0.08)
-        case .premiumCalm: Color(red: 0.92, green: 0.98, blue: 0.96)
-        }
-    }
-
-    var secondaryText: Color {
-        switch self {
-        case .pureNative: Color(red: 0.33, green: 0.28, blue: 0.20).opacity(0.72)
-        case .softNature: Color(red: 0.16, green: 0.22, blue: 0.11).opacity(0.72)
-        case .premiumCalm: Color(red: 0.78, green: 0.90, blue: 0.89).opacity(0.76)
-        }
-    }
-
-    var divider: Color {
-        switch self {
-        case .pureNative: Color(red: 0.45, green: 0.34, blue: 0.18).opacity(0.12)
-        case .softNature: Color(red: 0.20, green: 0.30, blue: 0.12).opacity(0.16)
-        case .premiumCalm: Color(red: 0.66, green: 0.86, blue: 0.84).opacity(0.18)
-        }
-    }
-
-    var border: Color {
-        switch self {
-        case .pureNative: Color(red: 0.55, green: 0.42, blue: 0.22).opacity(0.14)
-        case .softNature: Color(red: 0.20, green: 0.30, blue: 0.12).opacity(0.22)
-        case .premiumCalm: Color(red: 0.68, green: 0.92, blue: 0.91).opacity(0.22)
-        }
-    }
-
-    var tabTint: Color {
-        switch self {
-        case .pureNative: Color(red: 0.28, green: 0.22, blue: 0.13)
-        case .softNature: Color(red: 0.78, green: 0.39, blue: 0.08)
-        case .premiumCalm: Color(red: 0.90, green: 1.00, blue: 0.98)
-        }
-    }
-
-    var buttonTint: Color {
-        switch self {
-        case .pureNative: Color(red: 0.37, green: 0.27, blue: 0.15)
-        case .softNature: Color(red: 0.28, green: 0.35, blue: 0.12)
-        case .premiumCalm: Color(red: 0.77, green: 0.95, blue: 0.93)
-        }
-    }
-
-    var buttonText: Color {
-        switch self {
-        case .premiumCalm: Color(red: 0.02, green: 0.09, blue: 0.10)
-        default: .white
-        }
-    }
-
-    var tabBarBackground: some ShapeStyle {
-        switch self {
-        case .pureNative:
-            return AnyShapeStyle(Color(red: 1.00, green: 0.97, blue: 0.90).opacity(0.86))
-        case .softNature:
-            return AnyShapeStyle(Color(red: 1.00, green: 0.88, blue: 0.58).opacity(0.88))
-        case .premiumCalm:
-            return AnyShapeStyle(Color(red: 0.02, green: 0.10, blue: 0.11).opacity(0.86))
-        }
-    }
-
-    var surface: some ShapeStyle {
-        switch self {
-        case .pureNative:
-            return AnyShapeStyle(Color(red: 1.00, green: 0.97, blue: 0.90).opacity(0.88))
-        case .softNature:
-            return AnyShapeStyle(Color(red: 0.98, green: 0.88, blue: 0.68).opacity(0.58))
-        case .premiumCalm:
-            return AnyShapeStyle(Color(red: 0.03, green: 0.12, blue: 0.13).opacity(0.70))
-        }
-    }
-
-    var heroSurface: some ShapeStyle {
-        switch self {
-        case .pureNative:
-            return AnyShapeStyle(Color(red: 1.00, green: 0.98, blue: 0.93).opacity(0.92))
-        case .softNature:
-            return AnyShapeStyle(Color(red: 0.98, green: 0.74, blue: 0.36).opacity(0.42))
-        case .premiumCalm:
-            return AnyShapeStyle(Color(red: 0.04, green: 0.16, blue: 0.18).opacity(0.78))
-        }
-    }
-
-    var overlayColors: [Color] {
-        switch self {
-        case .pureNative:
-            [
-                Color(red: 1.00, green: 0.97, blue: 0.90).opacity(0.52),
-                Color(red: 0.98, green: 0.91, blue: 0.76).opacity(0.18)
-            ]
-        case .softNature:
-            [
-                Color(red: 1.00, green: 0.82, blue: 0.48).opacity(0.22),
-                Color(red: 0.18, green: 0.25, blue: 0.10).opacity(0.28)
-            ]
-        case .premiumCalm:
-            [
-                Color(red: 0.01, green: 0.06, blue: 0.08).opacity(0.34),
-                Color(red: 0.00, green: 0.03, blue: 0.04).opacity(0.58)
-            ]
-        }
-    }
-
-    @ViewBuilder
-    var background: some View {
-        GeometryReader { proxy in
-            wallpaperImage(named: wallpaperName)
-                .resizable()
-                .scaledToFill()
-                .frame(width: proxy.size.width, height: proxy.size.height)
-                .clipped()
-                .overlay {
-                    LinearGradient(
-                        colors: overlayColors,
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                }
         }
     }
 }
@@ -799,6 +935,8 @@ private enum PrayerNotificationSelection {
 
 private enum PrayerNotificationScheduler {
     private static let identifierPrefix = "prayer-notification-"
+    private static let prePrayerSuffix = "-before"
+    private static let prayerTimeSuffix = "-time"
 
     static func requestAuthorization() async -> Bool {
         do {
@@ -808,11 +946,18 @@ private enum PrayerNotificationScheduler {
         }
     }
 
-    static func schedule(prayers: [PrayerTime], enabledPrayerNames: Set<String>, leadMinutes: Int) {
+    static func schedule(
+        prayers: [PrayerTime],
+        enabledPrayerNames: Set<String>,
+        timeZone: TimeZone,
+        leadMinutes: Int,
+        isPrePrayerNotificationEnabled: Bool,
+        isPrayerTimeNotificationEnabled: Bool
+    ) {
         let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: PrayerNotificationSelection.prayerNames.map(identifier))
+        center.removePendingNotificationRequests(withIdentifiers: allIdentifiers)
 
-        guard !enabledPrayerNames.isEmpty else { return }
+        guard !enabledPrayerNames.isEmpty, isPrePrayerNotificationEnabled || isPrayerTimeNotificationEnabled else { return }
 
         Task {
             let settings = await center.notificationSettings()
@@ -820,33 +965,100 @@ private enum PrayerNotificationScheduler {
                 return
             }
 
-            let calendar = Calendar.current
+            var calendar = Calendar.current
+            calendar.timeZone = timeZone
             let now = Date()
 
             for prayer in prayers where enabledPrayerNames.contains(prayer.name) {
-                let alertDate = calendar.date(byAdding: .minute, value: -leadMinutes, to: prayer.date) ?? prayer.date
-                guard alertDate > now else { continue }
+                let prayerTime = formattedTime(prayer.date, timeZone: calendar.timeZone)
 
-                let content = UNMutableNotificationContent()
-                content.title = "\(prayer.name) prayer"
-                content.body = leadMinutes == 0 ? "It is time for \(prayer.name)." : "\(prayer.name) is in \(leadMinutes) minutes."
-                content.sound = .default
+                if isPrePrayerNotificationEnabled {
+                    let alertDate = calendar.date(byAdding: .minute, value: -leadMinutes, to: prayer.date) ?? prayer.date
+                    await scheduleNotification(
+                        center: center,
+                        calendar: calendar,
+                        now: now,
+                        identifier: identifier(for: prayer.name, kind: .prePrayer),
+                        date: alertDate,
+                        title: "\(prayer.name) prayer",
+                        body: "\(prayer.name) is at \(prayerTime)."
+                    )
+                }
 
-                let components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: alertDate)
-                let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
-                let request = UNNotificationRequest(identifier: identifier(for: prayer.name), content: content, trigger: trigger)
-
-                do {
-                    try await center.add(request)
-                } catch {
-                    continue
+                if isPrayerTimeNotificationEnabled {
+                    await scheduleNotification(
+                        center: center,
+                        calendar: calendar,
+                        now: now,
+                        identifier: identifier(for: prayer.name, kind: .prayerTime),
+                        date: prayer.date,
+                        title: "\(prayer.name) prayer",
+                        body: "It is time for \(prayer.name) at \(prayerTime)."
+                    )
                 }
             }
         }
     }
 
-    private static func identifier(for prayerName: String) -> String {
+    private static var allIdentifiers: [String] {
+        PrayerNotificationSelection.prayerNames.flatMap { prayerName in
+            [
+                identifier(for: prayerName, kind: .prePrayer),
+                identifier(for: prayerName, kind: .prayerTime),
+                legacyIdentifier(for: prayerName)
+            ]
+        }
+    }
+
+    private static func scheduleNotification(
+        center: UNUserNotificationCenter,
+        calendar: Calendar,
+        now: Date,
+        identifier: String,
+        date: Date,
+        title: String,
+        body: String
+    ) async {
+        guard date > now else { return }
+
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+
+        let components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+        let request = UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)
+
+        try? await center.add(request)
+    }
+
+    private static func formattedTime(_ date: Date, timeZone: TimeZone) -> String {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .none
+        formatter.timeStyle = .short
+        formatter.timeZone = timeZone
+        return formatter.string(from: date)
+    }
+
+    private static func identifier(for prayerName: String, kind: NotificationKind) -> String {
+        legacyIdentifier(for: prayerName) + kind.suffix
+    }
+
+    private static func legacyIdentifier(for prayerName: String) -> String {
         identifierPrefix + prayerName.lowercased()
+    }
+
+    private enum NotificationKind {
+        case prePrayer
+        case prayerTime
+
+        var suffix: String {
+            switch self {
+            case .prePrayer: prePrayerSuffix
+            case .prayerTime: prayerTimeSuffix
+            }
+        }
     }
 }
 
@@ -855,31 +1067,6 @@ private extension PrayerSchedule {
         let timeValues = times.map { "\($0.name)-\(Int($0.date.timeIntervalSince1970))" }.joined(separator: "|")
         return "\(locationName)|\(timeZone.identifier)|\(timeValues)"
     }
-}
-
-private extension UIImage {
-    static func wallpaper(named name: String) -> UIImage? {
-        if let image = UIImage(named: name) {
-            return image
-        }
-
-        let path = Bundle.main.path(forResource: name, ofType: "png")
-            ?? Bundle.main.path(forResource: name, ofType: "png", inDirectory: "Wallpapers")
-
-        guard let path else {
-            return nil
-        }
-
-        return UIImage(contentsOfFile: path)
-    }
-}
-
-private func wallpaperImage(named name: String) -> Image {
-    if let image = UIImage.wallpaper(named: name) {
-        return Image(uiImage: image)
-    }
-
-    return Image(systemName: "photo")
 }
 
 #Preview("Prayer Times") {

@@ -11,13 +11,48 @@
 		111111111111111111111112 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 211111111111111111111112 /* ContentView.swift */; };
 		111111111111111111111113 /* LocationCompassModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 211111111111111111111113 /* LocationCompassModel.swift */; };
 		111111111111111111111114 /* PrayerTime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 211111111111111111111114 /* PrayerTime.swift */; };
+		11111111111111111111111B /* AppearanceStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21111111111111111111111B /* AppearanceStyle.swift */; };
+		11111111111111111111111C /* WidgetSharedState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21111111111111111111111C /* WidgetSharedState.swift */; };
 		111111111111111111111115 /* Adhan in Frameworks */ = {isa = PBXBuildFile; productRef = A11111111111111111111112 /* Adhan */; };
 		111111111111111111111116 /* wallpaper-pure-native.png in Resources */ = {isa = PBXBuildFile; fileRef = 211111111111111111111116 /* wallpaper-pure-native.png */; };
 		111111111111111111111117 /* wallpaper-premium-calm.png in Resources */ = {isa = PBXBuildFile; fileRef = 211111111111111111111117 /* wallpaper-premium-calm.png */; };
 		111111111111111111111118 /* wallpaper-soft-nature.png in Resources */ = {isa = PBXBuildFile; fileRef = 211111111111111111111118 /* wallpaper-soft-nature.png */; };
 		111111111111111111111119 /* qibla-arrow-bar.png in Resources */ = {isa = PBXBuildFile; fileRef = 211111111111111111111119 /* qibla-arrow-bar.png */; };
 		11111111111111111111111A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 21111111111111111111111A /* Assets.xcassets */; };
+		11111111111111111111111D /* MuslimLiteWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 21111111111111111111111D /* MuslimLiteWidgets.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		11111111111111111111111E /* MuslimLiteWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21111111111111111111111E /* MuslimLiteWidgets.swift */; };
+		11111111111111111111111F /* PrayerTime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 211111111111111111111114 /* PrayerTime.swift */; };
+		111111111111111111111120 /* AppearanceStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21111111111111111111111B /* AppearanceStyle.swift */; };
+		111111111111111111111121 /* WidgetSharedState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21111111111111111111111C /* WidgetSharedState.swift */; };
+		111111111111111111111122 /* Adhan in Frameworks */ = {isa = PBXBuildFile; productRef = A11111111111111111111113 /* Adhan */; };
+		111111111111111111111123 /* wallpaper-pure-native.png in Resources */ = {isa = PBXBuildFile; fileRef = 211111111111111111111116 /* wallpaper-pure-native.png */; };
+		111111111111111111111124 /* wallpaper-premium-calm.png in Resources */ = {isa = PBXBuildFile; fileRef = 211111111111111111111117 /* wallpaper-premium-calm.png */; };
+		111111111111111111111125 /* wallpaper-soft-nature.png in Resources */ = {isa = PBXBuildFile; fileRef = 211111111111111111111118 /* wallpaper-soft-nature.png */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		121111111111111111111111 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 711111111111111111111111 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 511111111111111111111112;
+			remoteInfo = MuslimLiteWidgets;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		611111111111111111111115 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				11111111111111111111111D /* MuslimLiteWidgets.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		211111111111111111111110 /* MuslimLite.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MuslimLite.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -26,11 +61,18 @@
 		211111111111111111111113 /* LocationCompassModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationCompassModel.swift; sourceTree = "<group>"; };
 		211111111111111111111114 /* PrayerTime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrayerTime.swift; sourceTree = "<group>"; };
 		211111111111111111111115 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		21111111111111111111111B /* AppearanceStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppearanceStyle.swift; sourceTree = "<group>"; };
+		21111111111111111111111C /* WidgetSharedState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSharedState.swift; sourceTree = "<group>"; };
 		211111111111111111111116 /* wallpaper-pure-native.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "wallpaper-pure-native.png"; sourceTree = "<group>"; };
 		211111111111111111111117 /* wallpaper-premium-calm.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "wallpaper-premium-calm.png"; sourceTree = "<group>"; };
 		211111111111111111111118 /* wallpaper-soft-nature.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "wallpaper-soft-nature.png"; sourceTree = "<group>"; };
 		211111111111111111111119 /* qibla-arrow-bar.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "qibla-arrow-bar.png"; sourceTree = "<group>"; };
 		21111111111111111111111A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		21111111111111111111111D /* MuslimLiteWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MuslimLiteWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		21111111111111111111111E /* MuslimLiteWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MuslimLiteWidgets.swift; sourceTree = "<group>"; };
+		21111111111111111111111F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		211111111111111111111120 /* MuslimLite.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MuslimLite.entitlements; sourceTree = "<group>"; };
+		211111111111111111111121 /* MuslimLiteWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MuslimLiteWidgets.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -42,6 +84,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		311111111111111111111112 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				111111111111111111111122 /* Adhan in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -49,6 +99,7 @@
 			isa = PBXGroup;
 			children = (
 				411111111111111111111112 /* MuslimLite */,
+				411111111111111111111115 /* MuslimLiteWidgets */,
 				411111111111111111111113 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -60,7 +111,10 @@
 				211111111111111111111112 /* ContentView.swift */,
 				211111111111111111111113 /* LocationCompassModel.swift */,
 				211111111111111111111114 /* PrayerTime.swift */,
+				21111111111111111111111B /* AppearanceStyle.swift */,
+				21111111111111111111111C /* WidgetSharedState.swift */,
 				211111111111111111111115 /* Info.plist */,
+				211111111111111111111120 /* MuslimLite.entitlements */,
 				21111111111111111111111A /* Assets.xcassets */,
 				211111111111111111111119 /* qibla-arrow-bar.png */,
 				411111111111111111111114 /* Wallpapers */,
@@ -72,6 +126,7 @@
 			isa = PBXGroup;
 			children = (
 				211111111111111111111110 /* MuslimLite.app */,
+				21111111111111111111111D /* MuslimLiteWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -86,6 +141,16 @@
 			path = Wallpapers;
 			sourceTree = "<group>";
 		};
+		411111111111111111111115 /* MuslimLiteWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				21111111111111111111111E /* MuslimLiteWidgets.swift */,
+				21111111111111111111111F /* Info.plist */,
+				211111111111111111111121 /* MuslimLiteWidgets.entitlements */,
+			);
+			path = MuslimLiteWidgets;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -96,10 +161,12 @@
 				611111111111111111111111 /* Sources */,
 				311111111111111111111111 /* Frameworks */,
 				611111111111111111111112 /* Resources */,
+				611111111111111111111115 /* Embed App Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				131111111111111111111111 /* PBXTargetDependency */,
 			);
 			name = MuslimLite;
 			packageProductDependencies = (
@@ -108,6 +175,26 @@
 			productName = MuslimLite;
 			productReference = 211111111111111111111110 /* MuslimLite.app */;
 			productType = "com.apple.product-type.application";
+		};
+		511111111111111111111112 /* MuslimLiteWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 811111111111111111111113 /* Build configuration list for PBXNativeTarget "MuslimLiteWidgets" */;
+			buildPhases = (
+				611111111111111111111113 /* Sources */,
+				311111111111111111111112 /* Frameworks */,
+				611111111111111111111114 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = MuslimLiteWidgets;
+			packageProductDependencies = (
+				A11111111111111111111113 /* Adhan */,
+			);
+			productName = MuslimLiteWidgets;
+			productReference = 21111111111111111111111D /* MuslimLiteWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -120,6 +207,9 @@
 				LastUpgradeCheck = 2650;
 				TargetAttributes = {
 					511111111111111111111111 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					511111111111111111111112 = {
 						CreatedOnToolsVersion = 16.0;
 					};
 				};
@@ -141,6 +231,7 @@
 			projectRoot = "";
 			targets = (
 				511111111111111111111111 /* MuslimLite */,
+				511111111111111111111112 /* MuslimLiteWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -158,6 +249,16 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		611111111111111111111114 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				111111111111111111111123 /* wallpaper-pure-native.png in Resources */,
+				111111111111111111111124 /* wallpaper-premium-calm.png in Resources */,
+				111111111111111111111125 /* wallpaper-soft-nature.png in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -169,10 +270,31 @@
 				111111111111111111111112 /* ContentView.swift in Sources */,
 				111111111111111111111113 /* LocationCompassModel.swift in Sources */,
 				111111111111111111111114 /* PrayerTime.swift in Sources */,
+				11111111111111111111111B /* AppearanceStyle.swift in Sources */,
+				11111111111111111111111C /* WidgetSharedState.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		611111111111111111111113 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				11111111111111111111111E /* MuslimLiteWidgets.swift in Sources */,
+				11111111111111111111111F /* PrayerTime.swift in Sources */,
+				111111111111111111111120 /* AppearanceStyle.swift in Sources */,
+				111111111111111111111121 /* WidgetSharedState.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		131111111111111111111111 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 511111111111111111111112 /* MuslimLiteWidgets */;
+			targetProxy = 121111111111111111111111 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		911111111111111111111111 /* Debug */ = {
@@ -181,6 +303,7 @@
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = MuslimLite/MuslimLite.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -192,10 +315,12 @@
 				);
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.sainytk.MuslimLite;
+				"PRODUCT_BUNDLE_IDENTIFIER[sdk=macosx*]" = maccatalyst.com.sainytk.MuslimLite;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
+				SUPPORTS_MACCATALYST = YES;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
@@ -206,6 +331,7 @@
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = MuslimLite/MuslimLite.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -217,9 +343,11 @@
 				);
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.sainytk.MuslimLite;
+				"PRODUCT_BUNDLE_IDENTIFIER[sdk=macosx*]" = maccatalyst.com.sainytk.MuslimLite;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
+				SUPPORTS_MACCATALYST = YES;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
@@ -343,6 +471,59 @@
 			};
 			name = Release;
 		};
+		911111111111111111111115 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = MuslimLiteWidgets/MuslimLiteWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = MuslimLiteWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sainytk.MuslimLite.Widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		911111111111111111111116 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = MuslimLiteWidgets/MuslimLiteWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = MuslimLiteWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sainytk.MuslimLite.Widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -364,6 +545,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
+		811111111111111111111113 /* Build configuration list for PBXNativeTarget "MuslimLiteWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				911111111111111111111115 /* Debug */,
+				911111111111111111111116 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -379,6 +569,11 @@
 
 /* Begin XCSwiftPackageProductDependency section */
 		A11111111111111111111112 /* Adhan */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A11111111111111111111111 /* XCRemoteSwiftPackageReference "adhan-swift" */;
+			productName = Adhan;
+		};
+		A11111111111111111111113 /* Adhan */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = A11111111111111111111111 /* XCRemoteSwiftPackageReference "adhan-swift" */;
 			productName = Adhan;
